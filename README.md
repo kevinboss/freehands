@@ -16,7 +16,17 @@
 
 > I build this project with AI coding tools. I own the design, read selected parts of the implementation, and test every change thoroughly before it ships.
 
+<p align="center">
+  <img src="docs/preview.png" alt="freehands preview in Pi">
+</p>
+
 ## Install
+
+```bash
+pi install npm:freehands
+```
+
+Or install directly from GitHub:
 
 ```bash
 pi install git:github.com/kevinboss/freehands
@@ -35,15 +45,18 @@ Toggle Freehand mode in Pi or pass a subcommand:
 /freehands settings # toggle Freehand mode, runaway turn warning, and extra allowed tools
 ```
 
-While active, Pi's default toolset is replaced with two tools and a per-turn meter:
+While active, Pi's default toolset is replaced with two tools (plus any extra tools allowed in `/freehands settings`) and a resource meter on each tool result:
 
 - `bash` handles file reading, editing, searching, git, builds, and tests.
 - `context_edit` lets the model list, read, drop, or replace earlier messages in its own conversation branch.
-- Automatic threshold compaction is cancelled while Freehand mode is active. Manual `/compact` and overflow recovery remain available.
+- Automatic threshold compaction is cancelled while Freehand mode is active.
+  Manual `/compact` and overflow recovery remain available.
 - Each tool result ends with `[meter: turn N | context X% (used/window) | cost $Y.YYYY | elapsed Zs]`.
   When cost is zero, the meter shows cumulative `used <in> in / <out> out` tokens instead.
   The meter appends a warning once a run hits the runaway turn threshold.
   That threshold is off by default and configurable in `/freehands settings`.
+
+See [docs/design.md](docs/design.md) for the design decisions behind Freehand mode.
 
 ## License
 
@@ -51,4 +64,4 @@ GPL-3.0. See [LICENSE](LICENSE).
 
 ## How to contribute
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for prerequisites, checks, and repository layout.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for prerequisites, checks, and repository layout, and [docs/design.md](docs/design.md) for design background.
