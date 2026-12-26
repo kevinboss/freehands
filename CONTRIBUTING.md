@@ -30,6 +30,7 @@ The test suite covers unit tests for configuration, meter formatting, and branch
 
 - `src/` holds the Pi extension source files.
 - `test/` holds unit and Pi extension runner tests.
+- `docs/` holds [design notes](docs/design.md) and visual assets.
 - `lint/` holds the local Oxlint plugin rules.
 - `.githooks/` holds the pre-commit hook.
 - `.github/` holds CI, release, and Dependabot configuration.
@@ -38,7 +39,7 @@ The test suite covers unit tests for configuration, meter formatting, and branch
 ## Releases
 
 Update the version in `package.json` and `package-lock.json`, add a dated section to [CHANGELOG.md](CHANGELOG.md), and push an annotated `vX.Y.Z` tag.
-The release workflow verifies the tag against `package.json`, runs the full check suite, and creates the GitHub release.
+The release workflow verifies the tag against `package.json`, runs the full check suite, publishes the `freehands` package to npm via Trusted Publishing, and creates the GitHub release.
 
 ## Pull requests
 

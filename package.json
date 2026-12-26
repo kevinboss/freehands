@@ -2,12 +2,29 @@
   "name": "freehands",
   "version": "0.1.0",
   "description": "Freehand-inspired minimal mode for the Pi coding agent",
+  "author": "Kevin Boss",
   "license": "GPL-3.0-only",
   "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/kevinboss/freehands.git"
+  },
+  "homepage": "https://github.com/kevinboss/freehands#readme",
+  "bugs": {
+    "url": "https://github.com/kevinboss/freehands/issues"
+  },
   "keywords": [
     "pi-package",
     "pi-extension",
     "freehand"
+  ],
+  "files": [
+    "src",
+    "docs/icon.svg",
+    "docs/preview.png",
+    "CHANGELOG.md",
+    "README.md",
+    "LICENSE"
   ],
   "engines": {
     "node": ">=22"
@@ -15,7 +32,8 @@
   "pi": {
     "extensions": [
       "./src/index.ts"
-    ]
+    ],
+    "image": "./docs/preview.png"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

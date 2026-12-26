@@ -10,7 +10,7 @@
 
 - Bump `package.json` and `package-lock.json` with `npm version <x.y.z> --no-git-tag-version`.
 - Move the entries under `## [Unreleased]` in `CHANGELOG.md` into a new `## [X.Y.Z] - YYYY-MM-DD` section.
-- Commit only `package.json`, `package-lock.json`, and `CHANGELOG.md` as `chore: release vX.Y.Z`, then push an annotated `vX.Y.Z` tag so `.github/workflows/release.yml` publishes the GitHub release.
+- Commit only `package.json`, `package-lock.json`, and `CHANGELOG.md` as `chore: release vX.Y.Z`, then push an annotated `vX.Y.Z` tag so `.github/workflows/release.yml` publishes to npm and creates the GitHub release.
 
 ## Conventions
 
