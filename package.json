@@ -7,7 +7,7 @@
   "type": "module",
   "repository": {
     "type": "git",
-    "url": "https://github.com/kevinboss/freehands.git"
+    "url": "git+https://github.com/kevinboss/freehands.git"
   },
   "homepage": "https://github.com/kevinboss/freehands#readme",
   "bugs": {

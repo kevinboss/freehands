@@ -17,7 +17,6 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
-          registry-url: https://registry.npmjs.org
           cache: npm
       - name: Verify tag matches package.json version
         run: |
@@ -38,6 +37,7 @@ jobs:
           if npm view "freehands@${TAG_VERSION}" version >/dev/null 2>&1; then
             echo "freehands@${TAG_VERSION} is already published on npm; skipping publish."
           else
+            npm install -g npm@latest
             npm publish --provenance --access public
           fi
       - name: Create GitHub release
