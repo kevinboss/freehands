@@ -17,7 +17,7 @@
 > I build this project with AI coding tools. I own the design, read selected parts of the implementation, and test every change thoroughly before it ships.
 
 <p align="center">
-  <img src="docs/preview.png" alt="freehands preview in Pi">
+  <img src="docs/preview.gif" alt="freehands preview in Pi">
 </p>
 
 ## Install
