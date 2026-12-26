@@ -65,13 +65,9 @@ async function handleContextCommand(
     }
   }
   if (dropped.length > 0) {
-    pi.sendMessage(
-      {
-        customType: "freehand",
-        content: `Queued ${dropped.length} context ${dropped.length === 1 ? "entry" : "entries"} for removal on next turn: ${dropped.join(", ")}.`,
-        display: true,
-      },
-      { triggerTurn: false },
+    ctx.ui.notify(
+      `Queued ${dropped.length} context ${dropped.length === 1 ? "entry" : "entries"} for removal on next turn: ${dropped.join(", ")}.`,
+      "info",
     );
   }
 }
