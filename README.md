@@ -12,6 +12,7 @@
   <img src="https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white" alt="TypeScript">
   <a href="https://github.com/kevinboss/freehands/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/kevinboss/freehands/ci.yml?label=CI" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/kevinboss/freehands" alt="License"></a>
+  <a href="https://github.com/kevinboss/heartbeat"><img src="https://raw.githubusercontent.com/kevinboss/heartbeat/main/badges/kevinboss_freehands.svg" alt="Heartbeat"></a>
 </p>
 
 > I build this project with AI coding tools. I own the design, read selected parts of the implementation, and test every change thoroughly before it ships.
