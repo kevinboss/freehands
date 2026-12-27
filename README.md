@@ -5,7 +5,7 @@
 <h1 align="center">freehands</h1>
 
 <p align="center">
-  A toggleable Freehand-style minimal mode for the <a href="https://pi.dev/">Pi</a> coding agent.
+  A toggleable <a href="https://github.com/microsoft/FreeHand">Freehand</a>-style minimal mode for the <a href="https://pi.dev/">Pi</a> coding agent (<a href="https://arxiv.org/abs/2612.02442">paper</a>).
 </p>
 
 <p align="center">
@@ -46,18 +46,17 @@ Toggle Freehand mode in Pi or pass a subcommand:
 /freehands settings # toggle Freehand mode, runaway turn warning, and extra allowed tools
 ```
 
-While active, Pi's default toolset is replaced with two tools (plus any extra tools allowed in `/freehands settings`) and a resource meter on each tool result:
+While active, Freehand mode replaces Pi's default toolset with two tools (plus any extra tools allowed in `/freehands settings`), disables automatic threshold compaction, and appends a resource meter to each tool result:
 
 - `bash` handles file reading, editing, searching, git, builds, and tests.
 - `context_edit` lets the model list, read, drop, or replace earlier messages in its own conversation branch.
-- Automatic threshold compaction is cancelled while Freehand mode is active.
-  Manual `/compact` and overflow recovery remain available.
+- Manual `/compact` and overflow recovery remain available.
 - Each tool result ends with `[meter: turn N | context X% (used/window) | cost $Y.YYYY | elapsed Zs]`.
   When cost is zero, the meter shows cumulative `used <in> in / <out> out` tokens instead.
   The meter appends a warning once a run hits the runaway turn threshold.
   That threshold is off by default and configurable in `/freehands settings`.
 
-See [docs/design.md](docs/design.md) for the design decisions behind Freehand mode.
+See [docs/design.md](docs/design.md) for the design decisions behind Freehand mode and [docs/benchmarks.md](docs/benchmarks.md) for a benchmark comparing Freehand mode against Pi's default tools.
 
 ## License
 

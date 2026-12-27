@@ -1,19 +1,19 @@
 # Design
 
-Freehand mode reduces Pi's default tool surface to `bash`, `context_edit`, and an inline resource meter so the model decides how to work and when to trim its own context.
-This document records the main design decisions and the reasons behind them.
+Freehand mode reduces Pi's default toolset to `bash` and `context_edit` and appends an inline resource meter so the model decides how to work and when to trim its own context.
+It is based on Microsoft's [Freehand](https://github.com/microsoft/FreeHand) ([paper](https://arxiv.org/abs/2612.02442)).
 
 ## Minimal toolset with an explicit allowlist
 
 When Freehand mode turns on, the extension saves the active tool list (excluding `context_edit`) and replaces it with `bash`, `context_edit`, and any extra tools configured in `/freehands settings`.
 Turning Freehand mode off restores the saved list.
 
-Keeping the default surface to two tools removes overlapping file and search wrappers so the model works through ordinary shell commands.
+Keeping the default toolset to two tools removes overlapping file and search wrappers so the model works through ordinary shell commands.
 Because some workflows still need specific extension tools (such as web search, background jobs, or review tools), extra tools are opt-in through a persisted allowlist and filtered against currently registered tools before each agent run.
 
 ## Disabling automatic threshold compaction
 
-The extension cancels `session_before_compact` only when `event.reason === "threshold"`.
+While Freehand mode is active, the extension cancels `session_before_compact` only when `event.reason === "threshold"`.
 Manual `/compact` calls and overflow recovery still run as usual.
 
 Automatic threshold compaction summarizes the branch without the model's involvement and discards details the model may still need.

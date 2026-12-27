@@ -30,7 +30,7 @@ The test suite covers unit tests for configuration, meter formatting, and branch
 
 - `src/` holds the Pi extension source files.
 - `test/` holds unit and Pi extension runner tests.
-- `docs/` holds [design notes](docs/design.md) and visual assets.
+- `docs/` holds [design notes](docs/design.md), [benchmarks](docs/benchmarks.md), and visual assets.
 - `lint/` holds the local Oxlint plugin rules.
 - `.githooks/` holds the pre-commit hook.
 - `.github/` holds CI, release, and Dependabot configuration.
