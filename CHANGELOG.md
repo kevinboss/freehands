@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-28
+
 - Show cumulative session tokens and cached input token counts alongside dollar cost in the resource meter.
 - Add `view_image`, auto-enabled in Freehand mode whenever the active model supports image input.
 - Match `context_edit` to Pi's editable entries (including `custom_message` and excluding non-editable message roles), validate target IDs before queuing, and add batch `replacements` support.
