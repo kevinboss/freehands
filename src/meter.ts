@@ -31,18 +31,20 @@ function computeSessionUsage(ctx: MeterContext): SessionUsage {
       const cost = isRecord(usage.cost)
         ? nonNegativeFinite(usage.cost.total)
         : 0;
+      const cacheReadTokens = nonNegativeFinite(usage.cacheRead);
       const inputTokens =
         nonNegativeFinite(usage.input) +
-        nonNegativeFinite(usage.cacheRead) +
+        cacheReadTokens +
         nonNegativeFinite(usage.cacheWrite);
       const outputTokens = nonNegativeFinite(usage.output);
       return {
         cost: acc.cost + cost,
         inputTokens: acc.inputTokens + inputTokens,
+        cacheReadTokens: acc.cacheReadTokens + cacheReadTokens,
         outputTokens: acc.outputTokens + outputTokens,
       };
     },
-    { cost: 0, inputTokens: 0, outputTokens: 0 },
+    { cost: 0, inputTokens: 0, cacheReadTokens: 0, outputTokens: 0 },
   );
 }
 
@@ -58,12 +60,12 @@ export function formatMeter(
       ? `context ${Math.round((usage.tokens / usage.contextWindow) * 100)}% (${usage.tokens}/${usage.contextWindow})`
       : "context n/a";
   const session = computeSessionUsage(ctx);
-  const spendPart =
-    session.cost > 0
-      ? `cost $${session.cost.toFixed(4)}`
-      : session.inputTokens > 0 || session.outputTokens > 0
-        ? `used ${formatTokenCount(session.inputTokens)} in / ${formatTokenCount(session.outputTokens)} out`
-        : undefined;
+  const tokensPart =
+    session.inputTokens > 0 || session.outputTokens > 0
+      ? `used ${formatTokenCount(session.inputTokens)} in${session.cacheReadTokens > 0 ? ` (${formatTokenCount(session.cacheReadTokens)} cached)` : ""} / ${formatTokenCount(session.outputTokens)} out`
+      : undefined;
+  const costPart =
+    session.cost > 0 ? `cost $${session.cost.toFixed(4)}` : undefined;
   const elapsedSec = Math.max(0, Math.round((Date.now() - runStartMs) / 1000));
   const warnPart =
     turnWarnThreshold > 0 && turnNumber >= turnWarnThreshold
@@ -72,7 +74,8 @@ export function formatMeter(
   const parts = [
     `turn ${turnNumber}`,
     ctxPart,
-    ...(spendPart ? [spendPart] : []),
+    ...(tokensPart ? [tokensPart] : []),
+    ...(costPart ? [costPart] : []),
     `elapsed ${elapsedSec}s`,
     ...(warnPart ? [warnPart] : []),
   ];

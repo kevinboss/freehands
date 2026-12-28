@@ -65,6 +65,7 @@ describe("config", () => {
           allowedTools: [
             "bash",
             "context_edit",
+            "view_image",
             "",
             "web_search",
             "web_search",
@@ -94,13 +95,27 @@ describe("config", () => {
     assert.equal(normalizeTurnWarnThreshold("20"), DEFAULT_TURN_WARN_THRESHOLD);
   });
 
-  it("appends additional allowed tools to the system prompt only when non-empty", () => {
-    const base = buildSystemPrompt([]);
+  it("builds a descriptive-only system prompt with conditional view_image, extra tools, and turn warning", () => {
+    const base = buildSystemPrompt({
+      extraTools: [],
+      includeViewImage: false,
+      turnWarnThreshold: 0,
+    });
+    assert.ok(!base.includes("view_image"));
     assert.ok(!base.includes("Additional allowed tools:"));
+    assert.ok(!base.includes("warning"));
+    assert.ok(!base.includes("Use it to pace your work"));
+    assert.ok(!base.includes("Keep responses concise"));
 
-    const extended = buildSystemPrompt(["bg_run", "web_search"]);
+    const full = buildSystemPrompt({
+      extraTools: ["bg_run", "web_search"],
+      includeViewImage: true,
+      turnWarnThreshold: 15,
+    });
+    assert.ok(full.includes("- `view_image`: inspect a local image file."));
+    assert.ok(full.includes("Additional allowed tools: bg_run, web_search."));
     assert.ok(
-      extended.endsWith("\nAdditional allowed tools: bg_run, web_search."),
+      full.endsWith("A warning appears in the meter starting at turn 15."),
     );
   });
 });

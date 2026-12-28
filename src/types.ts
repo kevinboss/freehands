@@ -31,6 +31,7 @@ export interface BranchMessageSummary {
 export interface SessionUsage {
   cost: number;
   inputTokens: number;
+  cacheReadTokens: number;
   outputTokens: number;
 }
 

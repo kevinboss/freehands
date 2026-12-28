@@ -9,13 +9,18 @@ import {
   SettingsList,
   Text,
 } from "@earendil-works/pi-tui";
-import { normalizeTurnWarnThreshold, TURN_WARN_VALUES } from "./config.js";
+import {
+  FREEHAND_MANAGED_TOOLS,
+  normalizeTurnWarnThreshold,
+  TURN_WARN_VALUES,
+} from "./config.js";
 import { listBranchMessages } from "./context-edit.js";
 import type { ExtensionState } from "./types.js";
 
 export interface CommandActions {
   getAllowedRegisteredTools(): string[];
-  applyTools(): void;
+  getActiveFreehandTools(ctx: ExtensionContext): string[];
+  applyTools(ctx: ExtensionContext): void;
   setEnabled(next: boolean, ctx: ExtensionContext): void;
   persistConfig(): void;
 }
@@ -92,7 +97,7 @@ async function handleSettingsCommand(
   const extraTools = pi
     .getAllTools()
     .map((tool) => tool.name)
-    .filter((name) => name !== "bash" && name !== "context_edit")
+    .filter((name) => !FREEHAND_MANAGED_TOOLS.has(name))
     .sort();
   await ctx.ui.custom((tui, theme, _kb, done) => {
     const currentWarnValue =
@@ -149,7 +154,7 @@ async function handleSettingsCommand(
           nextAllowed.delete(id);
         }
         state.allowedTools = [...nextAllowed];
-        actions.applyTools();
+        actions.applyTools(ctx);
         actions.persistConfig();
       },
       () => {
@@ -215,11 +220,7 @@ export function registerFreehandsCommand(
       }
       const next = arg === "on" ? true : arg === "off" ? false : !state.enabled;
       actions.setEnabled(next, ctx);
-      const activeList = [
-        "bash",
-        "context_edit",
-        ...actions.getAllowedRegisteredTools(),
-      ].join(" + ");
+      const activeList = actions.getActiveFreehandTools(ctx).join(" + ");
       const msg = state.enabled
         ? `Freehand mode is on (${activeList}, minimal prompt, threshold compaction off).`
         : "Freehand mode is off (restored default tools and prompt).";

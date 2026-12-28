@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, it } from "node:test";
@@ -8,10 +8,34 @@ import {
   DefaultResourceLoader,
   SessionManager,
   SettingsManager,
+  type CreateAgentSessionOptions,
 } from "@earendil-works/pi-coding-agent";
 import { readConfig, writeConfig } from "../src/config.js";
 
 const EXTENSION_ENTRY = resolve(import.meta.dirname, "..", "src", "index.ts");
+
+const ONE_BY_ONE_PNG_BASE64 =
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC";
+
+type TestModel = NonNullable<CreateAgentSessionOptions["model"]>;
+
+function makeModel(id: string, input: ("text" | "image")[]): TestModel {
+  return {
+    id,
+    name: id,
+    api: "openai-responses",
+    provider: "openai",
+    baseUrl: "https://api.openai.com/v1",
+    reasoning: false,
+    input,
+    cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+    contextWindow: 128_000,
+    maxTokens: 4_096,
+  };
+}
+
+const TEXT_ONLY_MODEL = makeModel("text-only-test", ["text"]);
+const VISION_MODEL = makeModel("vision-test", ["text", "image"]);
 
 async function withSession(
   fn: (ctx: {
@@ -21,8 +45,10 @@ async function withSession(
         ReturnType<typeof createAgentSession>
       >["session"]["extensionRunner"]
     >;
+    dir: string;
     agentDir: string;
   }) => Promise<void>,
+  options?: { model?: TestModel },
 ): Promise<void> {
   const dir = mkdtempSync(join(tmpdir(), "freehands-session-"));
   const agentDir = join(dir, "agent");
@@ -45,6 +71,7 @@ async function withSession(
     const { session } = await createAgentSession({
       cwd: dir,
       agentDir,
+      model: options?.model ?? TEXT_ONLY_MODEL,
       resourceLoader: loader,
       sessionManager: SessionManager.inMemory(),
       settingsManager,
@@ -52,7 +79,7 @@ async function withSession(
     try {
       const runner = session.extensionRunner;
       assert.ok(runner, "expected extensionRunner to be initialized");
-      await fn({ session, runner, agentDir });
+      await fn({ session, runner, dir, agentDir });
     } finally {
       session.dispose();
     }
@@ -67,7 +94,7 @@ async function withSession(
 }
 
 describe("freehands extension (Pi runner integration)", () => {
-  it("registers /freehands and context_edit, toggles tools, and rejects unknown subcommands", async () => {
+  it("registers /freehands, context_edit, and inactive view_image, toggles tools, and rejects unknown subcommands", async () => {
     await withSession(async ({ session, runner }) => {
       const command = runner.getCommand("freehands");
       assert.ok(command, "expected /freehands command");
@@ -75,11 +102,19 @@ describe("freehands extension (Pi runner integration)", () => {
         runner.getToolDefinition("context_edit"),
         "expected context_edit tool",
       );
+      assert.ok(
+        runner.getToolDefinition("view_image"),
+        "expected view_image tool",
+      );
 
       const initialTools = session.getActiveToolNames();
       assert.ok(
         initialTools.includes("read"),
         "expected default Pi tools initially",
+      );
+      assert.ok(
+        !initialTools.includes("view_image"),
+        "expected view_image to stay inactive when Freehand mode is off",
       );
 
       const cmdCtx = runner.createCommandContext();
@@ -99,9 +134,124 @@ describe("freehands extension (Pi runner integration)", () => {
       assert.equal(readConfig().enabled, false);
       assert.deepEqual(
         session.getActiveToolNames().sort(),
-        initialTools.filter((name) => name !== "context_edit").sort(),
+        initialTools
+          .filter((name) => name !== "context_edit" && name !== "view_image")
+          .sort(),
       );
     });
+  });
+
+  it("auto-activates view_image on vision models and updates on model_select", async () => {
+    await withSession(
+      async ({ session, runner, dir }) => {
+        const command = runner.getCommand("freehands");
+        assert.ok(command);
+        const cmdCtx = runner.createCommandContext();
+
+        await command.handler("on", cmdCtx);
+        assert.deepEqual(session.getActiveToolNames().sort(), [
+          "bash",
+          "context_edit",
+          "view_image",
+        ]);
+
+        const visionStart = await runner.emitBeforeAgentStart(
+          { messageType: "user", prompt: "inspect screenshot" },
+          { cwd: dir, customPrompt: "default" },
+        );
+        assert.ok(
+          visionStart.systemPromptOptions.forceSystemPrompt?.includes(
+            "- `view_image`: inspect a local image file.",
+          ),
+        );
+
+        await runner.emit({
+          type: "model_select",
+          model: TEXT_ONLY_MODEL,
+          previousModel: VISION_MODEL,
+          source: "set",
+        });
+        assert.deepEqual(session.getActiveToolNames().sort(), [
+          "bash",
+          "context_edit",
+        ]);
+
+        await runner.emit({
+          type: "model_select",
+          model: VISION_MODEL,
+          previousModel: TEXT_ONLY_MODEL,
+          source: "set",
+        });
+        assert.deepEqual(session.getActiveToolNames().sort(), [
+          "bash",
+          "context_edit",
+          "view_image",
+        ]);
+
+        const pngPath = join(dir, "pixel.png");
+        const txtPath = join(dir, "note.txt");
+        writeFileSync(pngPath, Buffer.from(ONE_BY_ONE_PNG_BASE64, "base64"));
+        writeFileSync(txtPath, "plain text", "utf8");
+
+        const tool = runner.getToolDefinition("view_image");
+        assert.ok(tool);
+        const { signal } = new AbortController();
+        const toolCtx = runner.createToolContext("img1", signal);
+
+        const okRes = await tool.execute(
+          "img1",
+          { path: "pixel.png" },
+          signal,
+          undefined,
+          toolCtx,
+        );
+        assert.equal(okRes.isError, undefined);
+        assert.ok(okRes.content.some((block) => block.type === "image"));
+
+        const txtRes = await tool.execute(
+          "img2",
+          { path: "note.txt" },
+          signal,
+          undefined,
+          toolCtx,
+        );
+        assert.equal(txtRes.isError, true);
+
+        const missingRes = await tool.execute(
+          "img3",
+          { path: "missing.png" },
+          signal,
+          undefined,
+          toolCtx,
+        );
+        assert.equal(missingRes.isError, true);
+      },
+      { model: VISION_MODEL },
+    );
+  });
+
+  it("rejects view_image calls when the active model does not support image input", async () => {
+    await withSession(
+      async ({ runner, dir }) => {
+        writeFileSync(
+          join(dir, "pixel.png"),
+          Buffer.from(ONE_BY_ONE_PNG_BASE64, "base64"),
+        );
+        const tool = runner.getToolDefinition("view_image");
+        assert.ok(tool);
+        const { signal } = new AbortController();
+        const toolCtx = runner.createToolContext("img-deny", signal);
+        const res = await tool.execute(
+          "img-deny",
+          { path: "pixel.png" },
+          signal,
+          undefined,
+          toolCtx,
+        );
+        assert.equal(res.isError, true);
+      },
+      { model: TEXT_ONLY_MODEL },
+    );
   });
 
   it("restores persisted allowedTools, cancels threshold compaction, and appends meter to tool results", async () => {
@@ -123,9 +273,12 @@ describe("freehands extension (Pi runner integration)", () => {
         { messageType: "user", prompt: "hello" },
         { cwd: session.sessionManager.getCwd(), customPrompt: "default" },
       );
+      const forcedPrompt =
+        startResult.systemPromptOptions.forceSystemPrompt ?? "";
+      assert.ok(forcedPrompt.includes("Additional allowed tools: read."));
       assert.ok(
-        startResult.systemPromptOptions.forceSystemPrompt?.includes(
-          "Additional allowed tools: read.",
+        forcedPrompt.includes(
+          "A warning appears in the meter starting at turn 2.",
         ),
       );
 
@@ -173,7 +326,8 @@ describe("freehands extension (Pi runner integration)", () => {
       );
     });
   });
-  it("queues context_edit drop/replace edits and flushes them on turn_end", async () => {
+
+  it("validates targets, supports batch replace, and flushes context_edit entries on turn_end", async () => {
     await withSession(async ({ session, runner }) => {
       const id1 = session.sessionManager.appendMessage({
         role: "user",
@@ -184,6 +338,14 @@ describe("freehands extension (Pi runner integration)", () => {
         role: "user",
         content: "second message",
         timestamp: Date.now(),
+      });
+      const customId = session.sessionManager.appendCustomMessageEntry(
+        "note",
+        "custom body",
+        true,
+      );
+      const nonEditableId = session.sessionManager.appendCustomEntry("meta", {
+        k: "v",
       });
 
       const tool = runner.getToolDefinition("context_edit");
@@ -210,10 +372,12 @@ describe("freehands extension (Pi runner integration)", () => {
         .join("\n");
       assert.ok(listText.includes(id1));
       assert.ok(listText.includes(id2));
+      assert.ok(listText.includes(customId));
+      assert.ok(!listText.includes(nonEditableId));
 
       const readRes = await tool.execute(
         "c2",
-        { action: "read", targetId: id1 },
+        { action: "read", targetId: customId },
         signal,
         undefined,
         toolCtx,
@@ -221,7 +385,40 @@ describe("freehands extension (Pi runner integration)", () => {
       const readText = readRes.content
         .map((c) => (c.type === "text" ? c.text : ""))
         .join("\n");
-      assert.ok(readText.includes("hello world"));
+      assert.ok(readText.includes("custom body"));
+
+      const badRead = await tool.execute(
+        "c2b",
+        { action: "read", targetId: nonEditableId },
+        signal,
+        undefined,
+        toolCtx,
+      );
+      assert.equal(badRead.isError, true);
+
+      const badDrop = await tool.execute(
+        "c2c",
+        { action: "drop", targetIds: [id1, "does-not-exist", nonEditableId] },
+        signal,
+        undefined,
+        toolCtx,
+      );
+      assert.equal(badDrop.isError, true);
+
+      const badReplace = await tool.execute(
+        "c2d",
+        {
+          action: "replace",
+          replacements: [
+            { targetId: id2, replacement: "short" },
+            { targetId: nonEditableId, replacement: "bad" },
+          ],
+        },
+        signal,
+        undefined,
+        toolCtx,
+      );
+      assert.equal(badReplace.isError, true);
 
       await tool.execute(
         "c3",
@@ -230,13 +427,20 @@ describe("freehands extension (Pi runner integration)", () => {
         undefined,
         toolCtx,
       );
-      await tool.execute(
+      const batchReplaceRes = await tool.execute(
         "c4",
-        { action: "replace", targetId: id2, replacement: "short summary" },
+        {
+          action: "replace",
+          replacements: [
+            { targetId: id2, replacement: "short summary" },
+            { targetId: customId, replacement: "trimmed custom" },
+          ],
+        },
         signal,
         undefined,
         toolCtx,
       );
+      assert.equal(batchReplaceRes.isError, undefined);
 
       const turnEnd = await runner.emitBoundary(
         {
@@ -279,6 +483,11 @@ describe("freehands extension (Pi runner integration)", () => {
           type: "context_edit",
           targetId: id2,
           replacement: { content: "short summary" },
+        },
+        {
+          type: "context_edit",
+          targetId: customId,
+          replacement: { content: "trimmed custom" },
         },
       ]);
 

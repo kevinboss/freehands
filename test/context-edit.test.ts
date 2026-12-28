@@ -3,8 +3,16 @@ import { describe, it } from "node:test";
 import { listBranchMessages } from "../src/context-edit.js";
 
 describe("listBranchMessages", () => {
-  it("extracts previews and overlays committed and pending context_edit statuses", () => {
+  it("extracts editable entries (including custom_message), skips non-editable entries, and overlays statuses", () => {
     const branch = [
+      {
+        type: "message",
+        id: "sys1",
+        message: {
+          role: "system",
+          content: "system prompt",
+        },
+      },
       {
         type: "message",
         id: "m1",
@@ -28,6 +36,23 @@ describe("listBranchMessages", () => {
         type: "message",
         id: "m3",
         message: { role: "toolResult", content: "long output" },
+      },
+      {
+        type: "message",
+        id: "bash1",
+        message: { role: "bashExecution", command: "ls" },
+      },
+      {
+        type: "custom_message",
+        id: "c1",
+        customType: "freehand",
+        content: "custom note",
+        display: true,
+      },
+      {
+        type: "compaction",
+        id: "cmp1",
+        summary: "earlier summary",
       },
       {
         type: "context_edit",
@@ -64,6 +89,13 @@ describe("listBranchMessages", () => {
         role: "toolResult",
         chars: 11,
         preview: "long output",
+        status: undefined,
+      },
+      {
+        id: "c1",
+        role: "custom",
+        chars: 11,
+        preview: "custom note",
         status: undefined,
       },
     ]);

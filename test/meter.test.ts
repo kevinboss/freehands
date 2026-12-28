@@ -27,7 +27,7 @@ function makeFakeContext(options: {
 }
 
 describe("formatMeter", () => {
-  it("shows dollar cost when session cost is positive", () => {
+  it("shows cumulative tokens with cached reads alongside dollar cost when cost is positive", () => {
     const ctx = makeFakeContext({
       contextUsage: { tokens: 50_000, contextWindow: 200_000 },
       branch: [
@@ -48,11 +48,36 @@ describe("formatMeter", () => {
     const meter = formatMeter(ctx, Date.now(), 3, 0);
     assert.match(
       meter,
-      /^\[meter: turn 3 \| context 25% \(50000\/200000\) \| cost \$0\.1235 \| elapsed \d+s\]$/,
+      /^\[meter: turn 3 \| context 25% \(50000\/200000\) \| used 30k in \(20k cached\) \/ 1\.5k out \| cost \$0\.1235 \| elapsed \d+s\]$/,
     );
   });
 
-  it("shows cumulative in/out tokens when cost is zero", () => {
+  it("omits cached label when cacheRead is zero while still showing tokens and cost", () => {
+    const ctx = makeFakeContext({
+      contextUsage: { tokens: 50_000, contextWindow: 200_000 },
+      branch: [
+        {
+          type: "message",
+          message: {
+            usage: {
+              input: 10_000,
+              cacheRead: 0,
+              cacheWrite: 0,
+              output: 1_500,
+              cost: { total: 0.05 },
+            },
+          },
+        },
+      ],
+    });
+    const meter = formatMeter(ctx, Date.now(), 2, 0);
+    assert.match(
+      meter,
+      /^\[meter: turn 2 \| context 25% \(50000\/200000\) \| used 10k in \/ 1\.5k out \| cost \$0\.0500 \| elapsed \d+s\]$/,
+    );
+  });
+
+  it("shows cumulative in/out tokens with cached count when cost is zero", () => {
     const ctx = makeFakeContext({
       contextUsage: { tokens: 100_000, contextWindow: 1_000_000 },
       branch: [
@@ -85,11 +110,11 @@ describe("formatMeter", () => {
     const meter = formatMeter(ctx, Date.now(), 4, 0);
     assert.match(
       meter,
-      /^\[meter: turn 4 \| context 10% \(100000\/1000000\) \| used 1\.3M in \/ 3\.5k out \| elapsed \d+s\]$/,
+      /^\[meter: turn 4 \| context 10% \(100000\/1000000\) \| used 1\.3M in \(700k cached\) \/ 3\.5k out \| elapsed \d+s\]$/,
     );
   });
 
-  it("omits spend segment when both cost and tokens are zero and handles missing context usage", () => {
+  it("omits spend segments when both cost and tokens are zero and handles missing context usage", () => {
     const ctx = makeFakeContext({ branch: [] });
     const meter = formatMeter(ctx, Date.now(), 1, 0);
     assert.match(meter, /^\[meter: turn 1 \| context n\/a \| elapsed \d+s\]$/);

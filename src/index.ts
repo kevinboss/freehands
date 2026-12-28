@@ -6,12 +6,14 @@ import { registerFreehandsCommand } from "./commands.js";
 import {
   buildSystemPrompt,
   DEFAULT_TURN_WARN_THRESHOLD,
+  FREEHAND_INTERNAL_TOOLS,
   readConfig,
   writeConfig,
 } from "./config.js";
 import { registerContextEditTool } from "./context-edit.js";
 import { formatMeter } from "./meter.js";
 import type { ExtensionState } from "./types.js";
+import { modelSupportsImage, registerViewImageTool } from "./view-image.js";
 
 export default function (pi: ExtensionAPI): void {
   const state: ExtensionState = {
@@ -34,16 +36,23 @@ export default function (pi: ExtensionAPI): void {
     return state.allowedTools.filter((name) => registered.has(name));
   }
 
-  function applyTools(): void {
+  function getActiveFreehandTools(
+    model: { input: readonly string[] } | undefined,
+  ): string[] {
+    return [
+      "bash",
+      "context_edit",
+      ...(modelSupportsImage(model) ? ["view_image"] : []),
+      ...getAllowedRegisteredTools(),
+    ];
+  }
+
+  function applyTools(model: { input: readonly string[] } | undefined): void {
     if (state.enabled) {
       state.savedTools ??= pi
         .getActiveTools()
-        .filter((name) => name !== "context_edit");
-      pi.setActiveTools([
-        "bash",
-        "context_edit",
-        ...getAllowedRegisteredTools(),
-      ]);
+        .filter((name) => !FREEHAND_INTERNAL_TOOLS.has(name));
+      pi.setActiveTools(getActiveFreehandTools(model));
     } else if (state.savedTools) {
       pi.setActiveTools(state.savedTools);
       state.savedTools = undefined;
@@ -65,7 +74,7 @@ export default function (pi: ExtensionAPI): void {
     state.turnWarnThreshold = config.turnWarnThreshold;
     state.pendingEdits = [];
     if (state.enabled) {
-      applyTools();
+      applyTools(ctx.model);
     }
     syncStatus(ctx);
   }
@@ -76,7 +85,7 @@ export default function (pi: ExtensionAPI): void {
       return;
     }
     state.enabled = next;
-    applyTools();
+    applyTools(ctx.model);
     persistConfig();
     syncStatus(ctx);
   }
@@ -87,13 +96,24 @@ export default function (pi: ExtensionAPI): void {
   pi.on("session_tree", (_event, ctx) => {
     restoreState(ctx);
   });
+  pi.on("model_select", (event) => {
+    if (state.enabled) {
+      applyTools(event.model);
+    }
+  });
 
-  pi.on("before_agent_start", () => {
+  pi.on("before_agent_start", (_event, ctx) => {
     state.runStartMs = Date.now();
     state.turnNumber = 0;
     if (!state.enabled) return;
-    applyTools();
-    return { systemPrompt: buildSystemPrompt(getAllowedRegisteredTools()) };
+    applyTools(ctx.model);
+    return {
+      systemPrompt: buildSystemPrompt({
+        extraTools: getAllowedRegisteredTools(),
+        includeViewImage: modelSupportsImage(ctx.model),
+        turnWarnThreshold: state.turnWarnThreshold,
+      }),
+    };
   });
 
   pi.on("turn_start", (event) => {
@@ -130,9 +150,13 @@ export default function (pi: ExtensionAPI): void {
   });
 
   registerContextEditTool(pi, state);
+  registerViewImageTool(pi);
   registerFreehandsCommand(pi, state, {
     getAllowedRegisteredTools,
-    applyTools,
+    getActiveFreehandTools: (ctx) => getActiveFreehandTools(ctx.model),
+    applyTools: (ctx) => {
+      applyTools(ctx.model);
+    },
     setEnabled,
     persistConfig,
   });

@@ -7,6 +7,69 @@ import {
   type PendingContextEdit,
 } from "./types.js";
 
+const EDITABLE_MESSAGE_ROLES = new Set(["user", "assistant", "toolResult"]);
+
+interface EditableBranchEntry {
+  id: string;
+  role: string;
+  content: unknown;
+}
+
+function toEditableEntry(entry: unknown): EditableBranchEntry | undefined {
+  if (!isRecord(entry) || typeof entry.id !== "string") return undefined;
+  if (entry.type === "custom_message") {
+    return {
+      id: entry.id,
+      role: "custom",
+      content: entry.content,
+    };
+  }
+  if (
+    entry.type === "message" &&
+    isRecord(entry.message) &&
+    typeof entry.message.role === "string" &&
+    EDITABLE_MESSAGE_ROLES.has(entry.message.role)
+  ) {
+    return {
+      id: entry.id,
+      role: entry.message.role,
+      content: entry.message.content,
+    };
+  }
+  return undefined;
+}
+
+function validateEditableTargets(
+  branch: readonly unknown[],
+  ids: readonly string[],
+): string | undefined {
+  const branchIds = new Set<string>();
+  const editableIds = new Set<string>();
+  for (const entry of branch) {
+    if (!isRecord(entry) || typeof entry.id !== "string") continue;
+    branchIds.add(entry.id);
+    if (toEditableEntry(entry)) {
+      editableIds.add(entry.id);
+    }
+  }
+  const missing = ids.filter((id) => !branchIds.has(id));
+  const nonEditable = ids.filter(
+    (id) => branchIds.has(id) && !editableIds.has(id),
+  );
+  const errors: string[] = [];
+  if (missing.length > 0) {
+    errors.push(
+      `${missing.length === 1 ? "Entry" : "Entries"} ${missing.join(", ")} not found in branch.`,
+    );
+  }
+  if (nonEditable.length > 0) {
+    errors.push(
+      `${nonEditable.length === 1 ? "Entry" : "Entries"} ${nonEditable.join(", ")} ${nonEditable.length === 1 ? "is not an editable context entry" : "are not editable context entries"}.`,
+    );
+  }
+  return errors.length > 0 ? errors.join(" ") : undefined;
+}
+
 function extractText(content: unknown): string {
   if (typeof content === "string") return content;
   if (Array.isArray(content)) {
@@ -60,27 +123,26 @@ export function listBranchMessages(
   const editStates = getEditedEntryStates(branch, pendingEdits);
   const result: BranchMessageSummary[] = [];
   for (const entry of branch) {
-    if (
-      !isRecord(entry) ||
-      entry.type !== "message" ||
-      typeof entry.id !== "string"
-    )
-      continue;
-    const role =
-      isRecord(entry.message) && typeof entry.message.role === "string"
-        ? entry.message.role
-        : "unknown";
-    const content = isRecord(entry.message) ? entry.message.content : undefined;
-    const { chars, preview } = extractPreview(content);
+    const editable = toEditableEntry(entry);
+    if (!editable) continue;
+    const { chars, preview } = extractPreview(editable.content);
     result.push({
-      id: entry.id,
-      role,
+      id: editable.id,
+      role: editable.role,
       chars,
       preview,
-      status: editStates.get(entry.id),
+      status: editStates.get(editable.id),
     });
   }
   return result;
+}
+
+function errorResult(text: string) {
+  return Promise.resolve({
+    content: [{ type: "text" as const, text }],
+    isError: true,
+    details: {},
+  });
 }
 
 export function registerContextEditTool(
@@ -114,6 +176,22 @@ export function registerContextEditTool(
           description: "Replacement text when action is `replace`.",
         }),
       ),
+      replacements: Type.Optional(
+        Type.Array(
+          Type.Object({
+            targetId: Type.String({
+              description: "Entry ID from `list` to replace.",
+            }),
+            replacement: Type.String({
+              description: "Replacement text for this entry.",
+            }),
+          }),
+          {
+            description:
+              "Multiple entries to replace in one call when action is `replace`.",
+          },
+        ),
+      ),
       limit: Type.Optional(
         Type.Number({
           description: "Max recent messages to show for `list` (default 20).",
@@ -145,65 +223,45 @@ export function registerContextEditTool(
 
       if (params.action === "read") {
         if (!params.targetId) {
-          return Promise.resolve({
-            content: [{ type: "text", text: "targetId is required for read." }],
-            isError: true,
-            details: {},
-          });
+          return errorResult("targetId is required for read.");
         }
-        const entry = branch.find(
+        const rawEntry = branch.find(
           (item): item is Record<string, unknown> =>
-            isRecord(item) &&
-            item.type === "message" &&
-            item.id === params.targetId,
+            isRecord(item) && item.id === params.targetId,
         );
-        if (!entry) {
-          return Promise.resolve({
-            content: [
-              {
-                type: "text",
-                text: `Entry ${params.targetId} not found in branch.`,
-              },
-            ],
-            isError: true,
-            details: {},
-          });
+        if (!rawEntry) {
+          return errorResult(`Entry ${params.targetId} not found in branch.`);
         }
-        const role =
-          isRecord(entry.message) && typeof entry.message.role === "string"
-            ? entry.message.role
-            : "unknown";
-        const text = extractText(
-          isRecord(entry.message) ? entry.message.content : undefined,
-        );
+        const editable = toEditableEntry(rawEntry);
+        if (!editable) {
+          return errorResult(
+            `Entry ${params.targetId} is not an editable context entry.`,
+          );
+        }
+        const text = extractText(editable.content);
         return Promise.resolve({
           content: [
             {
               type: "text",
-              text: `${params.targetId} [${role}, ${text.length} chars]\n\n${text}`,
+              text: `${editable.id} [${editable.role}, ${text.length} chars]\n\n${text}`,
             },
           ],
-          details: { targetId: params.targetId, chars: text.length },
+          details: { targetId: editable.id, chars: text.length },
         });
       }
 
       if (params.action === "drop") {
         const rawIds = [
           ...(params.targetId ? [params.targetId] : []),
-          ...(Array.isArray(params.targetIds) ? params.targetIds : []),
+          ...(params.targetIds ?? []),
         ];
         const ids = [...new Set(rawIds)];
         if (ids.length === 0) {
-          return Promise.resolve({
-            content: [
-              {
-                type: "text",
-                text: "targetId or targetIds is required for drop.",
-              },
-            ],
-            isError: true,
-            details: {},
-          });
+          return errorResult("targetId or targetIds is required for drop.");
+        }
+        const validationError = validateEditableTargets(branch, ids);
+        if (validationError) {
+          return errorResult(validationError);
         }
         for (const id of ids) {
           state.pendingEdits.push({
@@ -223,42 +281,75 @@ export function registerContextEditTool(
         });
       }
 
-      if (!params.targetId) {
-        return Promise.resolve({
-          content: [
-            { type: "text", text: "targetId is required for replace." },
-          ],
-          isError: true,
-          details: {},
+      if (
+        params.targetId !== undefined &&
+        typeof params.replacement !== "string"
+      ) {
+        return errorResult(
+          "replacement string is required when action is replace.",
+        );
+      }
+
+      if (
+        params.targetId === undefined &&
+        typeof params.replacement === "string" &&
+        !params.replacements
+      ) {
+        return errorResult("targetId is required for replace.");
+      }
+
+      const editsById = new Map<string, string>();
+      if (params.targetId && typeof params.replacement === "string") {
+        editsById.set(params.targetId, params.replacement);
+      }
+      if (params.replacements) {
+        for (const item of params.replacements) {
+          editsById.set(item.targetId, item.replacement);
+        }
+      }
+
+      if (editsById.size === 0) {
+        return errorResult(
+          "targetId and replacement, or replacements, are required for replace.",
+        );
+      }
+
+      const ids = [...editsById.keys()];
+      const validationError = validateEditableTargets(branch, ids);
+      if (validationError) {
+        return errorResult(validationError);
+      }
+
+      for (const [targetId, content] of editsById) {
+        state.pendingEdits.push({
+          type: "context_edit",
+          targetId,
+          replacement: { content },
         });
       }
 
-      if (typeof params.replacement !== "string") {
+      const firstEntry = editsById.entries().next().value;
+      if (editsById.size === 1 && firstEntry) {
+        const [targetId, content] = firstEntry;
         return Promise.resolve({
           content: [
             {
               type: "text",
-              text: "replacement string is required when action is replace.",
+              text: `Queued replace for ${targetId} (${content.length} chars).`,
             },
           ],
-          isError: true,
-          details: {},
+          details: { targetId, action: "replace" },
         });
       }
 
-      state.pendingEdits.push({
-        type: "context_edit",
-        targetId: params.targetId,
-        replacement: { content: params.replacement },
-      });
       return Promise.resolve({
         content: [
           {
             type: "text",
-            text: `Queued replace for ${params.targetId} (${params.replacement.length} chars).`,
+            text: `Queued replace for ${ids.length} entries: ${ids.join(", ")}.`,
           },
         ],
-        details: { targetId: params.targetId, action: "replace" },
+        details: { targetIds: ids, action: "replace" },
       });
     },
   });

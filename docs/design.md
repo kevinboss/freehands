@@ -1,15 +1,25 @@
 # Design
 
-Freehand mode reduces Pi's default toolset to `bash` and `context_edit` and appends an inline resource meter so the model decides how to work and when to trim its own context.
+Freehand mode reduces Pi's default toolset to `bash` and `context_edit` (plus `view_image` on vision models), uses a short descriptive system prompt, and appends an inline resource meter so the model decides how to work and when to trim its own context.
 It is based on Microsoft's [Freehand](https://github.com/microsoft/FreeHand) ([paper](https://arxiv.org/abs/2612.02442)).
 
 ## Minimal toolset with an explicit allowlist
 
-When Freehand mode turns on, the extension saves the active tool list (excluding `context_edit`) and replaces it with `bash`, `context_edit`, and any extra tools configured in `/freehands settings`.
-Turning Freehand mode off restores the saved list.
+Keeping the default toolset minimal removes overlapping file and search wrappers so the model works through ordinary shell commands.
 
-Keeping the default toolset to two tools removes overlapping file and search wrappers so the model works through ordinary shell commands.
-Because some workflows still need specific extension tools (such as web search, background jobs, or review tools), extra tools are opt-in through a persisted allowlist and filtered against currently registered tools before each agent run.
+To make Freehand mode reversible, enabling it saves the active tool list without `context_edit` or `view_image`, and disabling it restores that saved list.
+
+Freehand mode provides a single-purpose `view_image` tool for vision models instead of enabling `read`, which would re-introduce single-file text reads.
+Registering `view_image` with `defaultActive: false` keeps Pi's default toolset unchanged when Freehand mode is off.
+`applyTools` syncs the active tool list on `model_select`, session lifecycle events, and `/freehands` toggles so `view_image` stays active only while the selected model supports image input.
+
+Extra tools are opt-in through a persisted allowlist and filtered against currently registered tools before each agent run.
+This lets users keep specific extension tools such as web search, background jobs, or review tools when their workflow needs them.
+
+## Descriptive system prompt
+
+The Freehand system prompt leaves task strategy, context hygiene, and response style to the model.
+Alongside the agent's role, it lists only the tools and runtime behavior in effect (enabled tools, disabled threshold compaction, meter fields, and the turn warning threshold when configured) so inactive features do not distract the model.
 
 ## Disabling automatic threshold compaction
 
@@ -19,22 +29,26 @@ Manual `/compact` calls and overflow recovery still run as usual.
 Automatic threshold compaction summarizes the branch without the model's involvement and discards details the model may still need.
 Freehand mode hands routine context hygiene to the model through `context_edit` and to the user through `/freehands context`, while keeping overflow recovery as a safety net when the context window is actually full.
 
-## Queuing context edits until turn end
+## Validating and queuing context edits until turn end
 
-Calling `context_edit` with `drop` or `replace` queues `context_edit` entries in extension state and flushes them in the `turn_end` hook.
+Context edits queue in extension state and flush in the `turn_end` hook.
+Committing all edits together after tool results are recorded avoids mutating the session branch while other tool calls are still running.
 `list` overlays those pending edits on top of committed branch entries so repeated `list` calls within the same turn reflect queued drops and replacements.
 
-Flushing at `turn_end` commits all edits from a turn together after tool results are recorded, rather than mutating the session branch mid-turn while other tool calls are still executing.
+`context_edit` exposes only the entries Pi's `appendContextEdit` accepts: `user`, `assistant`, and `toolResult` messages, plus `custom_message` entries.
+Before queuing a single or batch `drop` or `replace`, it validates that every target ID exists on the active branch and is editable.
+Pi's `appendContextEdit` throws on missing or non-editable targets, so upfront checks return an immediate tool error instead of failing during the `turn_end` commit.
 
 ## Resource meter on every tool result
 
-The `tool_result` hook appends a single-line meter showing the turn number, context window usage, session spend, and elapsed time since `before_agent_start`.
+Appending a single-line resource meter to each tool result gives the model turn count, context usage, token usage, cost, and elapsed time without requiring a separate tool call to check status.
+See [README.md](../README.md#usage) for the exact format string and conditional fields.
 
-- When session cost is positive, the spend segment reports dollars (`cost $Y.YYYY`).
-- When cost is zero (for subscription or local models that do not report dollar pricing), it falls back to cumulative session tokens (`used <in> in / <out> out`) so the model still sees how much work it has done.
-- When both cost and tokens are zero, the spend segment is omitted.
-- When a positive `turnWarnThreshold` is configured and reached, the meter appends a runaway warning telling the model to pause and check in.
-  The warning is off by default (`0`) so short or intentionally long runs are not interrupted unless the user opts in.
+The meter includes the cached input count alongside total input tokens whenever prompt cache reads are nonzero.
+Showing cached input lets the model weigh prompt-cache reuse before editing earlier context.
+
+The meter appends a runaway warning telling the model to pause and check in once a configured positive `turnWarnThreshold` is reached.
+That threshold defaults to `0` so short or intentionally long runs are not interrupted unless the user opts in.
 
 ## Persisting settings outside the repository
 

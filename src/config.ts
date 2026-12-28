@@ -13,17 +13,21 @@ export const TURN_WARN_VALUES: readonly string[] = [
   "50",
 ];
 
-const FREEHAND_SYSTEM_PROMPT = [
-  "You are a coding agent working directly in the user's workspace.",
-  "Nothing else is decided for you: how you approach the task and manage your context is yours to decide.",
-  "You have two tools:",
-  "- `bash`: run shell commands for all file reading, editing, searching, git, builds, and tests (each call starts a fresh shell).",
-  "- `context_edit`: `list`, `read`, `drop` (single `targetId` or batch `targetIds`), or `replace` earlier messages in your working context to reduce overhead and stay focused.",
-  "",
-  "Automatic threshold compaction is disabled while Freehand mode is active. Manage your own working context using `context_edit` when earlier output is no longer needed.",
-  "Each tool result includes a resource meter showing turn number, context usage, session spend (cost or cumulative tokens), and elapsed time. Use it to pace your work. If a runaway warning appears or turns climb without clear progress, pause and check in with the user.",
-  "Keep responses concise and grounded in what you observe.",
-].join("\n");
+export const FREEHAND_INTERNAL_TOOLS: ReadonlySet<string> = new Set([
+  "context_edit",
+  "view_image",
+]);
+
+export const FREEHAND_MANAGED_TOOLS: ReadonlySet<string> = new Set([
+  "bash",
+  ...FREEHAND_INTERNAL_TOOLS,
+]);
+
+export interface SystemPromptOptions {
+  extraTools: readonly string[];
+  includeViewImage: boolean;
+  turnWarnThreshold: number;
+}
 
 function getConfigPath(): string {
   const envDir = process.env.PI_CODING_AGENT_DIR;
@@ -39,8 +43,7 @@ function normalizeAllowedTools(raw: unknown): string[] {
     if (
       typeof item === "string" &&
       item.length > 0 &&
-      item !== "bash" &&
-      item !== "context_edit"
+      !FREEHAND_MANAGED_TOOLS.has(item)
     ) {
       seen.add(item);
     }
@@ -82,7 +85,31 @@ export function writeConfig(config: FreehandConfig): void {
   writeFileSync(configPath, `${JSON.stringify(config, null, 2)}\n`, "utf8");
 }
 
-export function buildSystemPrompt(extraTools: readonly string[]): string {
-  if (extraTools.length === 0) return FREEHAND_SYSTEM_PROMPT;
-  return `${FREEHAND_SYSTEM_PROMPT}\nAdditional allowed tools: ${extraTools.join(", ")}.`;
+export function buildSystemPrompt(options: SystemPromptOptions): string {
+  const tools = [
+    "- `bash`: run shell commands for file reading, editing, searching, git, builds, and tests (each call starts a fresh shell).",
+    "- `context_edit`: `list`, `read`, `drop` (one `targetId` or `targetIds`), or `replace` (one `targetId` + `replacement`, or `replacements`) on earlier messages in your working context.",
+    ...(options.includeViewImage
+      ? ["- `view_image`: inspect a local image file."]
+      : []),
+  ];
+  const lines = [
+    "You are a coding agent working directly in the user's workspace.",
+    "Nothing else is decided for you: how you approach the task and manage your context is yours to decide.",
+    "",
+    "Available tools:",
+    ...tools,
+    ...(options.extraTools.length > 0
+      ? [`Additional allowed tools: ${options.extraTools.join(", ")}.`]
+      : []),
+    "",
+    "Automatic threshold compaction is disabled while Freehand mode is active.",
+    "Each tool result includes a resource meter showing turn number, context usage, cumulative session tokens (with cached input tokens when nonzero), dollar cost (when nonzero), and elapsed time.",
+    ...(options.turnWarnThreshold > 0
+      ? [
+          `A warning appears in the meter starting at turn ${options.turnWarnThreshold}.`,
+        ]
+      : []),
+  ];
+  return lines.join("\n");
 }

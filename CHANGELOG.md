@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Show cumulative session tokens and cached input token counts alongside dollar cost in the resource meter.
+- Add `view_image`, auto-enabled in Freehand mode whenever the active model supports image input.
+- Match `context_edit` to Pi's editable entries (including `custom_message` and excluding non-editable message roles), validate target IDs before queuing, and add batch `replacements` support.
+- Trim the Freehand system prompt to the agent's role, active tools, disabled threshold compaction, and meter fields, omitting `view_image` and the turn-warning line when inactive.
+
 ## [0.1.1] - 2026-12-26
 
 - Replace package gallery and README preview assets with a real Pi session recording showing Freehand mode, `bash`, the resource meter, `context_edit`, and `/freehands settings`.
