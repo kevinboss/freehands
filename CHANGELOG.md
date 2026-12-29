@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-29
+
 - State the efficiency and accuracy goal in the Freehand system prompt and explain the purpose of `context_edit` in the prompt and tool description.
 
 ## [0.2.1] - 2026-12-29
