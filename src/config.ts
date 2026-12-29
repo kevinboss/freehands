@@ -88,14 +88,15 @@ export function writeConfig(config: FreehandConfig): void {
 export function buildSystemPrompt(options: SystemPromptOptions): string {
   const tools = [
     "- `bash`: run shell commands for file reading, editing, searching, git, builds, and tests (each call starts a fresh shell).",
-    "- `context_edit`: `list`, `read`, `drop` (one `targetId` or `targetIds`), or `replace` (one `targetId` + `replacement`, or `replacements`) on earlier messages in your working context.",
+    "- `context_edit`: `list`, `read`, `drop` (one `targetId` or `targetIds`), or `replace` (one `targetId` + `replacement`, or `replacements`) on earlier messages in your working context. Use it to drop or replace stale or bulky output so you stay focused and reduce overhead.",
     ...(options.includeViewImage
       ? ["- `view_image`: inspect a local image file."]
       : []),
   ];
   const lines = [
     "You are a coding agent working directly in the user's workspace.",
-    "Nothing else is decided for you: how you approach the task and manage your context is yours to decide.",
+    "Your goal is to complete the task as efficiently and accurately as possible.",
+    "You decide how to approach the task and manage your context.",
     "",
     "Available tools:",
     ...tools,

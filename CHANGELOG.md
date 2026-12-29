@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- State the efficiency and accuracy goal in the Freehand system prompt and explain the purpose of `context_edit` in the prompt and tool description.
+
 ## [0.2.1] - 2026-12-29
 
 - Warn when manual or extension-triggered compaction runs while Freehand mode is active, stating that the model manages context.

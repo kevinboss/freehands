@@ -153,7 +153,7 @@ export function registerContextEditTool(
     name: "context_edit",
     label: "Context Edit",
     description:
-      "List, read, drop, or replace earlier conversation messages in your own working context.",
+      "List, read, drop, or replace earlier conversation messages in your working context. Dropping or replacing stale, bulky output reduces overhead and keeps context focused.",
     parameters: Type.Object({
       action: Type.Union([
         Type.Literal("list"),

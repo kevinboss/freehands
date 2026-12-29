@@ -106,6 +106,16 @@ describe("config", () => {
     assert.ok(!base.includes("warning"));
     assert.ok(!base.includes("Use it to pace your work"));
     assert.ok(!base.includes("Keep responses concise"));
+    assert.ok(
+      base.includes(
+        "Your goal is to complete the task as efficiently and accurately as possible.",
+      ),
+    );
+    assert.ok(
+      base.includes(
+        "Use it to drop or replace stale or bulky output so you stay focused and reduce overhead.",
+      ),
+    );
 
     const full = buildSystemPrompt({
       extraTools: ["bg_run", "web_search"],
