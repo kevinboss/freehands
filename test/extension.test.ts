@@ -300,6 +300,92 @@ describe("freehands extension (Pi runner integration)", () => {
       });
       assert.deepEqual(thresholdCompact, { cancel: true });
 
+      const notifications: {
+        message: string;
+        type: "info" | "warning" | "error" | undefined;
+      }[] = [];
+      const baseUi = runner.getUIContext();
+      runner.setUIContext({
+        ...baseUi,
+        notify: (message, type) => {
+          notifications.push({ message, type });
+        },
+      });
+
+      const compactPreparation = {
+        messagesToSummarize: [],
+        turnPrefixMessages: [],
+        isSplitTurn: false,
+        tokensBefore: 0,
+        firstKeptEntryId: "",
+        fileOps: {
+          read: new Set<string>(),
+          written: new Set<string>(),
+          edited: new Set<string>(),
+        },
+        settings: { enabled: true, reserveTokens: 0, keepRecentTokens: 0 },
+      };
+
+      const manualCompact = await runner.emit({
+        type: "session_before_compact",
+        reason: "manual",
+        willRetry: false,
+        preparation: compactPreparation,
+        branchEntries: [],
+        signal: new AbortController().signal,
+      });
+      assert.equal(manualCompact, undefined);
+      assert.equal(notifications.length, 1);
+      const [first] = notifications;
+      assert.ok(first);
+      assert.equal(first.type, "warning");
+      assert.ok(first.message.includes("context_edit"));
+      assert.ok(first.message.includes("/compact"));
+
+      const overflowCompact = await runner.emit({
+        type: "session_before_compact",
+        reason: "overflow",
+        willRetry: true,
+        preparation: compactPreparation,
+        branchEntries: [],
+        signal: new AbortController().signal,
+      });
+      assert.equal(overflowCompact, undefined);
+      assert.equal(notifications.length, 1);
+
+      runner.setUIContext(undefined);
+      const headlessManualCompact = await runner.emit({
+        type: "session_before_compact",
+        reason: "manual",
+        willRetry: false,
+        preparation: compactPreparation,
+        branchEntries: [],
+        signal: new AbortController().signal,
+      });
+      assert.equal(headlessManualCompact, undefined);
+      assert.equal(notifications.length, 1);
+
+      runner.setUIContext({
+        ...baseUi,
+        notify: (message, type) => {
+          notifications.push({ message, type });
+        },
+      });
+      const command = runner.getCommand("freehands");
+      assert.ok(command);
+      await command.handler("off", runner.createCommandContext());
+      const disabledManualCompact = await runner.emit({
+        type: "session_before_compact",
+        reason: "manual",
+        willRetry: false,
+        preparation: compactPreparation,
+        branchEntries: [],
+        signal: new AbortController().signal,
+      });
+      assert.equal(disabledManualCompact, undefined);
+      assert.equal(notifications.length, 1);
+      await command.handler("on", runner.createCommandContext());
+
       await runner.emit({
         type: "turn_start",
         turnIndex: 1,

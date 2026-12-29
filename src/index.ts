@@ -120,9 +120,16 @@ export default function (pi: ExtensionAPI): void {
     state.turnNumber = event.turnIndex + 1;
   });
 
-  pi.on("session_before_compact", (event) => {
-    if (state.enabled && event.reason === "threshold") {
+  pi.on("session_before_compact", (event, ctx) => {
+    if (!state.enabled) return;
+    if (event.reason === "threshold") {
       return { cancel: true };
+    }
+    if (event.reason === "manual" && ctx.hasUI) {
+      ctx.ui.notify(
+        "If you did not run /compact yourself, disable or remove the extension that triggered compaction. Freehand mode leaves context management to the model through context_edit.",
+        "warning",
+      );
     }
     return;
   });

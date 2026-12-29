@@ -48,6 +48,7 @@ Toggle Freehand mode in Pi or pass a subcommand:
 
 While active, Freehand mode replaces Pi's default tools, swaps the system prompt for a short runtime summary, disables automatic threshold compaction, and appends a resource meter to each tool result.
 Manual `/compact` and overflow recovery remain available.
+When manual compaction runs, Freehand mode shows a warning that the model manages context.
 
 Active tools in Freehand mode:
 
