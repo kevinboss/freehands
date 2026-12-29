@@ -7,7 +7,7 @@ It is based on Microsoft's [Freehand](https://github.com/microsoft/FreeHand) ([p
 
 Keeping the default toolset minimal removes overlapping file and search wrappers so the model works through ordinary shell commands.
 
-To make Freehand mode reversible, enabling it saves the active tool list without `context_edit` or `view_image`, and disabling it restores that saved list.
+To make Freehand mode reversible, enabling it saves the active tool list without `context_edit`, `view_image`, or `set_effort`, and disabling it restores that saved list.
 
 Freehand mode provides a single-purpose `view_image` tool for vision models instead of enabling `read`, which would re-introduce single-file text reads.
 Registering `view_image` with `defaultActive: false` keeps Pi's default toolset unchanged when Freehand mode is off.
@@ -16,10 +16,21 @@ Registering `view_image` with `defaultActive: false` keeps Pi's default toolset 
 Extra tools are opt-in through a persisted allowlist and filtered against currently registered tools before each agent run.
 This lets users keep specific extension tools such as web search, background jobs, or review tools when their workflow needs them.
 
+## Opt-in model effort control
+
+`set_effort` is opt-in (`effortControl: false`) and registered with `defaultActive: false` so existing Freehand sessions and Pi's default toolset stay unchanged unless the user turns it on.
+
+When enabled in `/freehands settings`, `applyTools` activates `set_effort` only while the selected model declares reasoning support with at least two available thinking levels (following Pi's `thinkingLevelMap` rules), because models without multiple tiers cannot switch effort.
+
+Calling `set_effort` updates the session thinking level through `pi.setThinkingLevel` so the change takes effect on the next turn without overwriting Pi's persisted default.
+
+The system prompt lists only the active model's static set of available levels, while the resource meter carries the current level so changing effort does not invalidate the prompt cache.
+
 ## Descriptive system prompt
 
 The Freehand system prompt leaves task strategy, context hygiene, and response style to the model.
-Alongside the agent's role, it lists only the tools and runtime behavior in effect (enabled tools, disabled threshold compaction, meter fields, and the turn warning threshold when configured) so inactive features do not distract the model.
+Alongside the agent's role, it lists only the tools and runtime behavior in effect so inactive features do not distract the model.
+The prompt includes enabled tools, available effort levels when `set_effort` is active, disabled threshold compaction, meter fields, and the turn warning threshold when configured.
 
 ## Disabling automatic threshold compaction
 
@@ -41,7 +52,7 @@ Pi's `appendContextEdit` throws on missing or non-editable targets, so upfront c
 
 ## Resource meter on every tool result
 
-Appending a single-line resource meter to each tool result gives the model turn count, context usage, token usage, cost, and elapsed time without requiring a separate tool call to check status.
+Appending a single-line resource meter to each tool result gives the model turn count, current reasoning effort (when `set_effort` is active), context usage, token usage, cost, and elapsed time without requiring a separate tool call to check status.
 See [README.md](../README.md#usage) for the exact format string and conditional fields.
 
 The meter includes the cached input count alongside total input tokens whenever prompt cache reads are nonzero.
@@ -53,6 +64,6 @@ That threshold defaults to `0` so short or intentionally long runs are not inter
 ## Persisting settings outside the repository
 
 Configuration is stored as JSON in `$PI_CODING_AGENT_DIR/freehands.json` (defaulting to `~/.pi/agent/freehands.json`).
-Invalid or missing files fall back to defaults (`enabled: false`, `allowedTools: []`, `turnWarnThreshold: 0`), and saved values are normalized on read.
+Invalid or missing files fall back to defaults (`enabled: false`, `allowedTools: []`, `turnWarnThreshold: 0`, `effortControl: false`), and saved values are normalized on read.
 
 Storing settings in Pi's agent directory keeps personal tool allowlists and warning thresholds consistent across sessions and repositories without writing files into project working trees.

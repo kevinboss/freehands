@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Add the `set_effort` tool so the model can adjust reasoning effort for subsequent turns on models with multiple reasoning levels. Enable it with "Model effort control" in `/freehands settings` (off by default). When `set_effort` is active, the resource meter shows the current effort level.
+
 ## [0.2.2] - 2026-12-29
 
 - State the efficiency and accuracy goal in the Freehand system prompt and explain the purpose of `context_edit` in the prompt and tool description.

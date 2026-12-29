@@ -43,7 +43,7 @@ Toggle Freehand mode in Pi or pass a subcommand:
 /freehands off      # restore Pi's default tools
 /freehands status   # show current state
 /freehands context  # pick entries to drop from the working context
-/freehands settings # toggle Freehand mode, runaway turn warning, and extra allowed tools
+/freehands settings # configure Freehand mode, model effort control, runaway turn warning, and extra allowed tools
 ```
 
 While active, Freehand mode replaces Pi's default tools, swaps the system prompt for a short runtime summary, disables automatic threshold compaction, and appends a resource meter to each tool result.
@@ -55,9 +55,11 @@ Active tools in Freehand mode:
 - `bash` handles file reading, editing, searching, git, builds, and tests.
 - `context_edit` lists, reads, drops, or replaces earlier messages in the conversation branch, with batch support for `drop` and `replace`.
 - `view_image` activates automatically when the active model supports image input, so the model can inspect local images without enabling `read`.
-- Any extra tools allowed in `/freehands settings`.
+- `set_effort` activates when "Model effort control" is enabled in `/freehands settings` and the active model supports multiple reasoning effort levels.
+- Any extra tools allowed in `/freehands settings` are also active.
 
 Each tool result ends with `[meter: turn N | context X% (used/window) | used <in> in (<cached> cached) / <out> out | cost $Y.YYYY | elapsed Zs]`.
+When `set_effort` is active, the meter inserts `effort <level>` right after `turn N`.
 The token count segment appears when input or output tokens are nonzero, the cached input count appears when nonzero, and dollar cost appears when nonzero.
 The meter appends a runaway turn warning once a run reaches the configured turn threshold.
 The warning is off by default and configurable in `/freehands settings`.
