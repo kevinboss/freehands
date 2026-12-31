@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-31
+
 - Remove the opt-in `set_effort` tool, the "Model effort control" setting, and the `effort` field from the resource meter.
 
 ## [0.3.0] - 2026-12-30
