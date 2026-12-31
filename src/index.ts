@@ -12,12 +12,7 @@ import {
 } from "./config.js";
 import { registerContextEditTool } from "./context-edit.js";
 import { formatMeter } from "./meter.js";
-import {
-  getAvailableEffortLevels,
-  modelSupportsEffortControl,
-  registerSetEffortTool,
-} from "./set-effort.js";
-import type { ExtensionState, ModelCapabilities } from "./types.js";
+import type { ExtensionState } from "./types.js";
 import { modelSupportsImage, registerViewImageTool } from "./view-image.js";
 
 export default function (pi: ExtensionAPI): void {
@@ -25,7 +20,6 @@ export default function (pi: ExtensionAPI): void {
     enabled: false,
     allowedTools: [],
     turnWarnThreshold: DEFAULT_TURN_WARN_THRESHOLD,
-    effortControl: false,
     savedTools: undefined,
     runStartMs: Date.now(),
     turnNumber: 0,
@@ -42,25 +36,18 @@ export default function (pi: ExtensionAPI): void {
     return state.allowedTools.filter((name) => registered.has(name));
   }
 
-  function isEffortControlActive(
-    model: ModelCapabilities | undefined,
-  ): boolean {
-    return state.effortControl && modelSupportsEffortControl(model);
-  }
-
   function getActiveFreehandTools(
-    model: ModelCapabilities | undefined,
+    model: { input: readonly string[] } | undefined,
   ): string[] {
     return [
       "bash",
       "context_edit",
       ...(modelSupportsImage(model) ? ["view_image"] : []),
-      ...(isEffortControlActive(model) ? ["set_effort"] : []),
       ...getAllowedRegisteredTools(),
     ];
   }
 
-  function applyTools(model: ModelCapabilities | undefined): void {
+  function applyTools(model: { input: readonly string[] } | undefined): void {
     if (state.enabled) {
       state.savedTools ??= pi
         .getActiveTools()
@@ -77,7 +64,6 @@ export default function (pi: ExtensionAPI): void {
       enabled: state.enabled,
       allowedTools: state.allowedTools,
       turnWarnThreshold: state.turnWarnThreshold,
-      effortControl: state.effortControl,
     });
   }
 
@@ -86,7 +72,6 @@ export default function (pi: ExtensionAPI): void {
     state.enabled = config.enabled;
     state.allowedTools = config.allowedTools;
     state.turnWarnThreshold = config.turnWarnThreshold;
-    state.effortControl = config.effortControl;
     state.pendingEdits = [];
     if (state.enabled) {
       applyTools(ctx.model);
@@ -126,9 +111,6 @@ export default function (pi: ExtensionAPI): void {
       systemPrompt: buildSystemPrompt({
         extraTools: getAllowedRegisteredTools(),
         includeViewImage: modelSupportsImage(ctx.model),
-        effortLevels: state.effortControl
-          ? getAvailableEffortLevels(ctx.model)
-          : [],
         turnWarnThreshold: state.turnWarnThreshold,
       }),
     };
@@ -154,15 +136,11 @@ export default function (pi: ExtensionAPI): void {
 
   pi.on("tool_result", (event, ctx) => {
     if (!state.enabled) return;
-    const effortLevel = isEffortControlActive(ctx.model)
-      ? pi.getThinkingLevel()
-      : undefined;
     const meter = formatMeter(
       ctx,
       state.runStartMs,
       state.turnNumber,
       state.turnWarnThreshold,
-      effortLevel,
     );
     const content = Array.isArray(event.content) ? [...event.content] : [];
     content.push({ type: "text", text: `\n${meter}` });
@@ -180,7 +158,6 @@ export default function (pi: ExtensionAPI): void {
 
   registerContextEditTool(pi, state);
   registerViewImageTool(pi);
-  registerSetEffortTool(pi, state);
   registerFreehandsCommand(pi, state, {
     getAllowedRegisteredTools,
     getActiveFreehandTools: (ctx) => getActiveFreehandTools(ctx.model),

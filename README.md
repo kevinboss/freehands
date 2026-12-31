@@ -40,31 +40,40 @@ Toggle Freehand mode in Pi or pass a subcommand:
 ```text
 /freehands          # toggle on or off
 /freehands on       # enable Freehand mode
-/freehands off      # restore Pi's default tools
+/freehands off      # restore Pi's previous active tools
 /freehands status   # show current state
 /freehands context  # pick entries to drop from the working context
-/freehands settings # configure Freehand mode, model effort control, runaway turn warning, and extra allowed tools
+/freehands settings # configure Freehand mode, runaway turn warning, and extra allowed tools
 ```
 
-While active, Freehand mode replaces Pi's default tools, swaps the system prompt for a short runtime summary, disables automatic threshold compaction, and appends a resource meter to each tool result.
+While active, Freehand mode replaces Pi's active tools, swaps the system prompt for a short runtime summary, disables automatic threshold compaction, and appends a resource meter to each tool result.
+
 Manual `/compact` and overflow recovery remain available.
-When manual compaction runs, Freehand mode shows a warning that the model manages context.
+When manual compaction runs in interactive UI, Freehand mode shows a warning that the model manages context.
 
 Active tools in Freehand mode:
 
 - `bash` handles file reading, editing, searching, git, builds, and tests.
 - `context_edit` lists, reads, drops, or replaces earlier messages in the conversation branch, with batch support for `drop` and `replace`.
 - `view_image` activates automatically when the active model supports image input, so the model can inspect local images without enabling `read`.
-- `set_effort` activates when "Model effort control" is enabled in `/freehands settings` and the active model supports multiple reasoning effort levels.
 - Any extra tools allowed in `/freehands settings` are also active.
 
-Each tool result ends with `[meter: turn N | context X% (used/window) | used <in> in (<cached> cached) / <out> out | cost $Y.YYYY | elapsed Zs]`.
-When `set_effort` is active, the meter inserts `effort <level>` right after `turn N`.
+Each tool result ends with `[meter: turn N | context X% (used/window) | used <in> in (<cached> cached) / <out> out | cost $Y.YYYY | elapsed Zs]` (with `context n/a` when context usage is unavailable).
 The token count segment appears when input or output tokens are nonzero, the cached input count appears when nonzero, and dollar cost appears when nonzero.
-The meter appends a runaway turn warning once a run reaches the configured turn threshold.
+
+Inside that line, the meter appends a runaway turn warning after `elapsed Zs` once a run reaches the configured turn threshold.
 The warning is off by default and configurable in `/freehands settings`.
 
-See [docs/design.md](docs/design.md) for the design decisions behind Freehand mode and [docs/benchmarks.md](docs/benchmarks.md) for a benchmark comparing Freehand mode against Pi's default tools.
+## Configuration
+
+Freehand mode stores settings as JSON in `$PI_CODING_AGENT_DIR/freehands.json` (defaulting to `~/.pi/agent/freehands.json`).
+Missing or invalid files fall back to `enabled: false`, `allowedTools: []`, and `turnWarnThreshold: 0`.
+Invalid fields fall back to those defaults, and duplicate or built-in tool names are dropped from `allowedTools`.
+
+## Documentation
+
+- [docs/design.md](docs/design.md): design decisions behind Freehand mode
+- [docs/benchmarks.md](docs/benchmarks.md): benchmark comparing Freehand mode against Pi's default tools
 
 ## License
 
@@ -72,4 +81,4 @@ GPL-3.0. See [LICENSE](LICENSE).
 
 ## How to contribute
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for prerequisites, checks, and repository layout, and [docs/design.md](docs/design.md) for design background.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for prerequisites, checks, and repository layout.

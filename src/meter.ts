@@ -53,7 +53,6 @@ export function formatMeter(
   runStartMs: number,
   turnNumber: number,
   turnWarnThreshold: number,
-  effortLevel?: string,
 ): string {
   const usage = ctx.getContextUsage();
   const ctxPart =
@@ -74,7 +73,6 @@ export function formatMeter(
       : undefined;
   const parts = [
     `turn ${turnNumber}`,
-    ...(effortLevel ? [`effort ${effortLevel}`] : []),
     ctxPart,
     ...(tokensPart ? [tokensPart] : []),
     ...(costPart ? [costPart] : []),

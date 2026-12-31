@@ -19,24 +19,14 @@ const ONE_BY_ONE_PNG_BASE64 =
 
 type TestModel = NonNullable<CreateAgentSessionOptions["model"]>;
 
-function makeModel(
-  id: string,
-  input: ("text" | "image")[],
-  options?: {
-    reasoning?: boolean;
-    thinkingLevelMap?: TestModel["thinkingLevelMap"];
-  },
-): TestModel {
+function makeModel(id: string, input: ("text" | "image")[]): TestModel {
   return {
     id,
     name: id,
     api: "openai-responses",
     provider: "openai",
     baseUrl: "https://api.openai.com/v1",
-    reasoning: options?.reasoning ?? false,
-    ...(options?.thinkingLevelMap
-      ? { thinkingLevelMap: options.thinkingLevelMap }
-      : {}),
+    reasoning: false,
     input,
     cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
     contextWindow: 128_000,
@@ -46,30 +36,6 @@ function makeModel(
 
 const TEXT_ONLY_MODEL = makeModel("text-only-test", ["text"]);
 const VISION_MODEL = makeModel("vision-test", ["text", "image"]);
-const REASONING_MODEL = makeModel("reasoning-test", ["text"], {
-  reasoning: true,
-  thinkingLevelMap: {
-    off: null,
-    minimal: null,
-    low: "reasoning-test-low",
-    medium: "reasoning-test-medium",
-    high: "reasoning-test-high",
-    xhigh: null,
-    max: null,
-  },
-});
-const SINGLE_TIER_MODEL = makeModel("single-tier-test", ["text"], {
-  reasoning: true,
-  thinkingLevelMap: {
-    off: null,
-    minimal: null,
-    low: null,
-    medium: "single-tier-test-medium",
-    high: null,
-    xhigh: null,
-    max: null,
-  },
-});
 
 async function withSession(
   fn: (ctx: {
@@ -140,10 +106,6 @@ describe("freehands extension (Pi runner integration)", () => {
         runner.getToolDefinition("view_image"),
         "expected view_image tool",
       );
-      assert.ok(
-        runner.getToolDefinition("set_effort"),
-        "expected set_effort tool",
-      );
 
       const initialTools = session.getActiveToolNames();
       assert.ok(
@@ -153,10 +115,6 @@ describe("freehands extension (Pi runner integration)", () => {
       assert.ok(
         !initialTools.includes("view_image"),
         "expected view_image to stay inactive when Freehand mode is off",
-      );
-      assert.ok(
-        !initialTools.includes("set_effort"),
-        "expected set_effort to stay inactive when Freehand mode is off",
       );
 
       const cmdCtx = runner.createCommandContext();
@@ -302,7 +260,6 @@ describe("freehands extension (Pi runner integration)", () => {
         enabled: true,
         allowedTools: ["read", "nonexistent_tool"],
         turnWarnThreshold: 2,
-        effortControl: false,
       });
 
       await runner.emit({ type: "session_start", reason: "startup" });
@@ -656,183 +613,5 @@ describe("freehands extension (Pi runner integration)", () => {
       );
       assert.deepEqual(secondTurnEnd.entries, []);
     });
-  });
-
-  it("keeps set_effort inactive by default on reasoning models and rejects calls while disabled", async () => {
-    await withSession(
-      async ({ session, runner, dir }) => {
-        const command = runner.getCommand("freehands");
-        assert.ok(command);
-        await command.handler("on", runner.createCommandContext());
-        assert.deepEqual(session.getActiveToolNames().sort(), [
-          "bash",
-          "context_edit",
-        ]);
-
-        const start = await runner.emitBeforeAgentStart(
-          { messageType: "user", prompt: "hello" },
-          { cwd: dir, customPrompt: "default" },
-        );
-        const forced = start.systemPromptOptions.forceSystemPrompt ?? "";
-        assert.ok(!forced.includes("set_effort"));
-
-        const toolResult = await runner.emitToolResult({
-          type: "tool_result",
-          toolCallId: "tc-no-effort",
-          toolName: "bash",
-          input: { command: "echo hi" },
-          content: [{ type: "text", text: "hi" }],
-          isError: false,
-          details: {},
-        });
-        const appended =
-          toolResult?.content
-            ?.map((c) => (c.type === "text" ? c.text : ""))
-            .join("\n") ?? "";
-        assert.ok(!appended.includes("effort "));
-
-        const tool = runner.getToolDefinition("set_effort");
-        assert.ok(tool);
-        const { signal } = new AbortController();
-        const toolCtx = runner.createToolContext("eff-disabled", signal);
-        const res = await tool.execute(
-          "eff-disabled",
-          { level: "low" },
-          signal,
-          undefined,
-          toolCtx,
-        );
-        assert.equal(res.isError, true);
-      },
-      { model: REASONING_MODEL },
-    );
-  });
-
-  it("activates set_effort when opted in on multi-tier reasoning models, updates level, prompt, and meter, and tracks model_select", async () => {
-    await withSession(
-      async ({ session, runner, dir }) => {
-        writeConfig({
-          enabled: true,
-          allowedTools: [],
-          turnWarnThreshold: 0,
-          effortControl: true,
-        });
-        session.setThinkingLevel("high");
-        await runner.emit({ type: "session_start", reason: "startup" });
-
-        assert.deepEqual(session.getActiveToolNames().sort(), [
-          "bash",
-          "context_edit",
-          "set_effort",
-        ]);
-
-        const start = await runner.emitBeforeAgentStart(
-          { messageType: "user", prompt: "hello" },
-          { cwd: dir, customPrompt: "default" },
-        );
-        const forced = start.systemPromptOptions.forceSystemPrompt ?? "";
-        assert.ok(
-          forced.includes(
-            "- `set_effort`: set your reasoning effort level for subsequent turns (available: low, medium, high).",
-          ),
-        );
-        assert.ok(forced.includes("current reasoning effort"));
-
-        const tool = runner.getToolDefinition("set_effort");
-        assert.ok(tool);
-        const { signal } = new AbortController();
-        const toolCtx = runner.createToolContext("eff-1", signal);
-
-        const switchRes = await tool.execute(
-          "eff-1",
-          { level: "low" },
-          signal,
-          undefined,
-          toolCtx,
-        );
-        assert.equal(switchRes.isError, undefined);
-        assert.equal(session.thinkingLevel, "low");
-        const switchText = switchRes.content
-          .map((c) => (c.type === "text" ? c.text : ""))
-          .join("\n");
-        assert.ok(switchText.includes("set to low (was high)"));
-
-        const sameRes = await tool.execute(
-          "eff-2",
-          { level: "  LOW " },
-          signal,
-          undefined,
-          toolCtx,
-        );
-        assert.equal(sameRes.isError, undefined);
-        const sameText = sameRes.content
-          .map((c) => (c.type === "text" ? c.text : ""))
-          .join("\n");
-        assert.ok(sameText.includes("unchanged (low)"));
-
-        const badLevelRes = await tool.execute(
-          "eff-3",
-          { level: "xhigh" },
-          signal,
-          undefined,
-          toolCtx,
-        );
-        assert.equal(badLevelRes.isError, true);
-        const badText = badLevelRes.content
-          .map((c) => (c.type === "text" ? c.text : ""))
-          .join("\n");
-        assert.ok(badText.includes("low, medium, high"));
-
-        const toolResult = await runner.emitToolResult({
-          type: "tool_result",
-          toolCallId: "tc-effort",
-          toolName: "bash",
-          input: { command: "echo hi" },
-          content: [{ type: "text", text: "hi" }],
-          isError: false,
-          details: {},
-        });
-        const appended =
-          toolResult?.content
-            ?.map((c) => (c.type === "text" ? c.text : ""))
-            .join("\n") ?? "";
-        assert.ok(appended.includes("| effort low |"));
-
-        await runner.emit({
-          type: "model_select",
-          model: TEXT_ONLY_MODEL,
-          previousModel: REASONING_MODEL,
-          source: "set",
-        });
-        assert.deepEqual(session.getActiveToolNames().sort(), [
-          "bash",
-          "context_edit",
-        ]);
-
-        await runner.emit({
-          type: "model_select",
-          model: SINGLE_TIER_MODEL,
-          previousModel: TEXT_ONLY_MODEL,
-          source: "set",
-        });
-        assert.deepEqual(session.getActiveToolNames().sort(), [
-          "bash",
-          "context_edit",
-        ]);
-
-        await runner.emit({
-          type: "model_select",
-          model: REASONING_MODEL,
-          previousModel: SINGLE_TIER_MODEL,
-          source: "set",
-        });
-        assert.deepEqual(session.getActiveToolNames().sort(), [
-          "bash",
-          "context_edit",
-          "set_effort",
-        ]);
-      },
-      { model: REASONING_MODEL },
-    );
   });
 });

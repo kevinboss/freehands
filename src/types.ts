@@ -1,12 +1,3 @@
-export type EffortLevel =
-  "off" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
-
-export interface ModelCapabilities {
-  input: readonly string[];
-  reasoning: boolean;
-  thinkingLevelMap?: Partial<Record<EffortLevel, string | null | undefined>>;
-}
-
 export interface PendingContextEdit {
   type: "context_edit";
   targetId: string;
@@ -17,14 +8,12 @@ export interface FreehandConfig {
   enabled: boolean;
   allowedTools: string[];
   turnWarnThreshold: number;
-  effortControl: boolean;
 }
 
 export interface ExtensionState {
   enabled: boolean;
   allowedTools: string[];
   turnWarnThreshold: number;
-  effortControl: boolean;
   savedTools: string[] | undefined;
   runStartMs: number;
   turnNumber: number;
