@@ -2,8 +2,9 @@
 
 ## [Unreleased]
 
-- Re-introduce the opt-in `set_effort` tool, the "Model effort control" setting, and the `effort` meter field, noting in the prompt and tool description that switching effort can invalidate cached prompt context.
-- Add `set_effort` benchmark findings for `gemini-4-hydrogen` and `gemini-helium` to `docs/benchmarks.md`.
+- Re-introduce the opt-in `set_effort` tool, the "Model effort control" setting, and the `effort` meter field.
+  The prompt and tool description note that switching effort can cause a one-turn cache miss proportional to context size, and that switching effort in the same turn as `context_edit` causes only one miss.
+- Add `set_effort` benchmark findings for `gemini-4-hydrogen` and `gemini-4-neon` to `docs/benchmarks.md`.
 
 ## [0.4.0] - 2026-12-31
 

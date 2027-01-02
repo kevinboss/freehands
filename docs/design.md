@@ -28,7 +28,7 @@ Calling `set_effort` updates the session thinking level through `pi.setThinkingL
 
 The prompt text stays static across turns because the system prompt lists only the active model's fixed set of available levels while the resource meter carries the current level.
 
-Both the system prompt and tool description warn that switching effort can invalidate cached prompt context, because providers that include the reasoning level in their cache key trigger a one-turn cache miss after a switch.
+Both the system prompt and tool description note that switching effort can cause a one-turn cache miss proportional to current context size and that switching effort in the same turn as `context_edit` causes only one miss.
 
 ## Descriptive system prompt
 

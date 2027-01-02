@@ -52,7 +52,7 @@ export function registerSetEffortTool(
     name: "set_effort",
     label: "Set Effort",
     description:
-      "Set your reasoning effort level for subsequent turns. Switching effort can invalidate cached prompt context.",
+      "Set your reasoning effort level for subsequent turns. Switching effort can cause a one-turn cache miss proportional to current context size. Switching effort in the same turn as context_edit causes only one miss.",
     defaultActive: false,
     parameters: Type.Object({
       level: Type.String({

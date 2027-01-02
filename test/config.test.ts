@@ -154,7 +154,7 @@ describe("config", () => {
     assert.ok(full.includes("- `view_image`: inspect a local image file."));
     assert.ok(
       full.includes(
-        "- `set_effort`: set your reasoning effort level for subsequent turns (available: low, medium, high; current level is shown in the resource meter). Use `set_effort` to drop effort on routine work and raise it for hard reasoning. Switching effort can invalidate cached prompt context.",
+        "- `set_effort`: set your reasoning effort level for subsequent turns (available: low, medium, high; current level is shown in the resource meter). Use `set_effort` to drop effort on routine work and raise it for hard reasoning. Switching effort can cause a one-turn cache miss proportional to current context size. Switching effort in the same turn as `context_edit` causes only one miss.",
       ),
     );
     assert.ok(full.includes("current reasoning effort"));
