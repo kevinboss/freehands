@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Re-introduce the opt-in `set_effort` tool, the "Model effort control" setting, and the `effort` meter field, noting in the prompt and tool description that switching effort can invalidate cached prompt context.
+- Add `set_effort` benchmark findings for `gemini-4-hydrogen` and `gemini-helium` to `docs/benchmarks.md`.
+
 ## [0.4.0] - 2026-12-31
 
 - Remove the opt-in `set_effort` tool, the "Model effort control" setting, and the `effort` field from the resource meter.

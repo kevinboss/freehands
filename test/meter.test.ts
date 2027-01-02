@@ -120,6 +120,15 @@ describe("formatMeter", () => {
     assert.match(meter, /^\[meter: turn 1 \| context n\/a \| elapsed \d+s\]$/);
   });
 
+  it("includes effort level immediately after turn number when provided", () => {
+    const ctx = makeFakeContext({ branch: [] });
+    const meter = formatMeter(ctx, Date.now(), 2, 0, "medium");
+    assert.match(
+      meter,
+      /^\[meter: turn 2 \| effort medium \| context n\/a \| elapsed \d+s\]$/,
+    );
+  });
+
   it("appends runaway warning only when threshold is positive and reached", () => {
     const ctx = makeFakeContext({ branch: [] });
     assert.ok(!formatMeter(ctx, Date.now(), 19, 20).includes("WARNING:"));

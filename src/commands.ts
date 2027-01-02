@@ -113,6 +113,12 @@ async function handleSettingsCommand(
         values: ["on", "off"],
       },
       {
+        id: "__freehands_effort_control__",
+        label: "Model effort control",
+        currentValue: state.effortControl ? "on" : "off",
+        values: ["on", "off"],
+      },
+      {
         id: "__freehands_turn_warn__",
         label: "Runaway turn warning",
         currentValue: currentWarnValue,
@@ -137,6 +143,12 @@ async function handleSettingsCommand(
       (id, newValue) => {
         if (id === "__freehands_enabled__") {
           actions.setEnabled(newValue === "on", ctx);
+          return;
+        }
+        if (id === "__freehands_effort_control__") {
+          state.effortControl = newValue === "on";
+          actions.applyTools(ctx);
+          actions.persistConfig();
           return;
         }
         if (id === "__freehands_turn_warn__") {
@@ -198,8 +210,11 @@ export function registerFreehandsCommand(
       }
       if (arg === "status") {
         const extra = actions.getAllowedRegisteredTools();
-        const suffix =
-          extra.length > 0 ? ` (extra tools: ${extra.join(", ")})` : "";
+        const details = [
+          ...(state.effortControl ? ["effort control: on"] : []),
+          ...(extra.length > 0 ? [`extra tools: ${extra.join(", ")}`] : []),
+        ];
+        const suffix = details.length > 0 ? ` (${details.join("; ")})` : "";
         const msg = `Freehand mode is ${state.enabled ? "on" : "off"}${suffix}.`;
         pi.sendMessage(
           { customType: "freehand", content: msg, display: true },

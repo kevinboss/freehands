@@ -34,6 +34,7 @@ describe("config", () => {
         enabled: false,
         allowedTools: [],
         turnWarnThreshold: DEFAULT_TURN_WARN_THRESHOLD,
+        effortControl: false,
       });
 
       writeFileSync(join(dir, "freehands.json"), "{not-valid-json", "utf8");
@@ -41,21 +42,24 @@ describe("config", () => {
         enabled: false,
         allowedTools: [],
         turnWarnThreshold: DEFAULT_TURN_WARN_THRESHOLD,
+        effortControl: false,
       });
     });
   });
 
-  it("persists config, normalizes allowedTools and turnWarnThreshold, and ignores unknown keys", () => {
+  it("persists config and normalizes allowedTools, turnWarnThreshold, and effortControl", () => {
     withTempAgentDir((dir) => {
       writeConfig({
         enabled: true,
         allowedTools: ["web_search", "bg_run"],
         turnWarnThreshold: 25,
+        effortControl: true,
       });
       assert.deepEqual(readConfig(), {
         enabled: true,
         allowedTools: ["web_search", "bg_run"],
         turnWarnThreshold: 25,
+        effortControl: true,
       });
 
       writeFileSync(
@@ -66,13 +70,14 @@ describe("config", () => {
             "bash",
             "context_edit",
             "view_image",
+            "set_effort",
             "",
             "web_search",
             "web_search",
             42,
           ],
           turnWarnThreshold: 12.9,
-          effortControl: true,
+          effortControl: "yes",
         }),
         "utf8",
       );
@@ -80,6 +85,7 @@ describe("config", () => {
         enabled: true,
         allowedTools: ["web_search"],
         turnWarnThreshold: 12,
+        effortControl: false,
       });
     });
   });
@@ -96,13 +102,16 @@ describe("config", () => {
     assert.equal(normalizeTurnWarnThreshold("20"), DEFAULT_TURN_WARN_THRESHOLD);
   });
 
-  it("builds a descriptive-only system prompt with conditional view_image, extra tools, and turn warning", () => {
+  it("builds a descriptive-only system prompt with conditional view_image, set_effort, extra tools, and turn warning", () => {
     const base = buildSystemPrompt({
       extraTools: [],
       includeViewImage: false,
+      effortLevels: [],
       turnWarnThreshold: 0,
     });
     assert.ok(!base.includes("view_image"));
+    assert.ok(!base.includes("set_effort"));
+    assert.ok(!base.includes("current reasoning effort"));
     assert.ok(!base.includes("Additional allowed tools:"));
     assert.ok(!base.includes("warning"));
     assert.ok(!base.includes("Use it to pace your work"));
@@ -123,12 +132,32 @@ describe("config", () => {
       ),
     );
 
+    const singleTier = buildSystemPrompt({
+      extraTools: [],
+      includeViewImage: false,
+      effortLevels: ["medium"],
+      turnWarnThreshold: 0,
+    });
+    assert.ok(!singleTier.includes("set_effort"));
+
     const full = buildSystemPrompt({
       extraTools: ["bg_run", "web_search"],
       includeViewImage: true,
+      effortLevels: ["low", "medium", "high"],
       turnWarnThreshold: 15,
     });
+    assert.ok(
+      full.includes(
+        "You decide how to approach the task, manage your context, and set your reasoning effort.",
+      ),
+    );
     assert.ok(full.includes("- `view_image`: inspect a local image file."));
+    assert.ok(
+      full.includes(
+        "- `set_effort`: set your reasoning effort level for subsequent turns (available: low, medium, high; current level is shown in the resource meter). Use `set_effort` to drop effort on routine work and raise it for hard reasoning. Switching effort can invalidate cached prompt context.",
+      ),
+    );
+    assert.ok(full.includes("current reasoning effort"));
     assert.ok(full.includes("Additional allowed tools: bg_run, web_search."));
     assert.ok(
       full.endsWith("A warning appears in the meter starting at turn 15."),
