@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.5.0] - 2027-01-02
+
 - Re-introduce the opt-in `set_effort` tool, the "Model effort control" setting, and the `effort` meter field.
   The prompt and tool description note that switching effort can cause a one-turn cache miss proportional to context size, and that switching effort in the same turn as `context_edit` causes only one miss.
 - Add `set_effort` benchmark findings for `gemini-4-hydrogen` and `gemini-4-neon` to `docs/benchmarks.md`.
